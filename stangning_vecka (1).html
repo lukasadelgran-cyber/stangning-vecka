@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vem jobbar stängning — Vecka</title>
+  <style>
+    :root{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; color:#0f172a}
+    body{display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:linear-gradient(180deg,#f8fafc,#ffffff)}
+    .card{background:#fff;border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.08);padding:28px;max-width:480px;width:90%;text-align:center}
+    h1{margin:0 0 10px;font-size:20px}
+    .week{font-weight:700;font-size:28px;margin:6px 0}
+    .name{font-size:40px;margin:14px 0}
+    .muted{color:#6b7280;font-size:14px}
+    .list{display:flex;justify-content:space-between;margin-top:18px}
+    .pill{background:#f1f5f9;padding:10px 12px;border-radius:10px;min-width:110px}
+    button{margin-top:16px;padding:8px 12px;border-radius:8px;border:1px solid #e6eef8;background:transparent;cursor:pointer}
+    footer{margin-top:12px;color:#94a3b8;font-size:13px}
+    small.note{display:block;margin-top:8px;color:#64748b}
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Vem jobbar stängning denna vecka?</h1>
+    <div class="week" id="weekLabel">Vecka 41 — 2025</div>
+    <div class="name" id="currentName">Brobba</div>
+    <div class="muted">Rullande lista (var 3:e vecka):</div>
+    <div class="list" aria-live="polite">
+      <div class="pill"><div style="font-size:12px;">Denna vecka</div><strong id="pillCurrent">Brobba</strong></div>
+      <div class="pill"><div style="font-size:12px;">Nästa vecka</div><strong id="pillNext">Thor</strong></div>
+      <div class="pill"><div style="font-size:12px;">Veckan efter</div><strong id="pillFollowing">Lukas</strong></div>
+    </div>
+    <button id="refreshBtn">Uppdatera nu</button>
+    <footer>
+      <small>Beräknar vecka enligt ISO (måndag = veckodag 1). Tidzon: Europe/Stockholm.</small>
+      <small class="note">OBS: För att sidan ska levereras via <strong>HTTPS</strong> - hosta t.ex. på GitHub Pages eller Netlify.</small>
+    </footer>
+  </div>
+
+<script>
+// Konfiguration: rullande lista (i exakt ordning). Detta är den rotation som upprepas tillsvidare.
+const rotation = ['Brobba', 'Thor', 'Lukas'];
+const referenceWeek = 41; // Vecka 41 år 2025 motsvarar Brobba
+
+function nowInStockholm() {
+  const tz = 'Europe/Stockholm';
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: tz,
+    year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false
+  }).formatToParts(now);
+
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+  return new Date(Number(map.year), Number(map.month)-1, Number(map.day), Number(map.hour), Number(map.minute), Number(map.second));
+}
+
+function getISOWeek(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - dayNum + 3);
+  const jan4 = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+  const diff = (date - jan4) / (24*3600*1000);
+  const weekNo = 1 + Math.floor(diff / 7);
+  const weekYear = date.getUTCFullYear();
+  return { week: weekNo, year: weekYear };
+}
+
+function updateDisplay() {
+  const now = nowInStockholm();
+  const iso = getISOWeek(now);
+  const isoWeek = iso.week;
+  const isoYear = iso.year;
+
+  let idx = ((isoWeek - referenceWeek) % rotation.length + rotation.length) % rotation.length;
+
+  document.getElementById('weekLabel').textContent = `Vecka ${isoWeek} — ${isoYear}`;
+  document.getElementById('currentName').textContent = rotation[idx];
+  document.getElementById('pillCurrent').textContent = rotation[idx];
+  document.getElementById('pillNext').textContent = rotation[(idx+1) % rotation.length];
+  document.getElementById('pillFollowing').textContent = rotation[(idx+2) % rotation.length];
+}
+
+function msUntilNextMonday() {
+  const tzNow = nowInStockholm();
+  const day = tzNow.getDay();
+  const mondayOffset = (day === 0) ? 1 : (8 - day);
+  const nextMonday = new Date(tzNow.getFullYear(), tzNow.getMonth(), tzNow.getDate() + mondayOffset, 0, 0, 0, 0);
+  return nextMonday - tzNow;
+}
+
+updateDisplay();
+
+document.getElementById('refreshBtn').addEventListener('click', () => updateDisplay());
+
+const ms = msUntilNextMonday();
+const safeMs = (ms > 0 && ms < 1000*60*60*24*14) ? ms : 24*3600*1000;
+setTimeout(() => {
+  updateDisplay();
+  setInterval(() => updateDisplay(), 1000*60*60);
+}, safeMs + 2000);
+</script>
+</body>
+</html>
